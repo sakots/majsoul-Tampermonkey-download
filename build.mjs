@@ -23,8 +23,10 @@ await build({
 // @connect      mahjongsoul.com
 // @connect      yo-star.com
 // @connect      maj-soul.com
+// @connect      maj-soul.net
 // @connect      majsoul.com
 // @connect      union-game.com
-// @run-at       document-idle
+// @run-at       document-start
+// @noframes
 // ==/UserScript==` },
 });
