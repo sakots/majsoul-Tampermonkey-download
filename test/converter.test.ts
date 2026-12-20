@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { convertReplay, type ReplayHead } from '../src/converter.ts';
+import { sanmaCall } from './fixtures/sanma-call.ts';
 
 const hand = ['1p','2p','3p','4p','0p','6p','7p','8p','9p','1s','2s','3s','4z'];
 const initial = (players: number) => ({ kind: 'RecordNewRound', chang: 1, ju: 0, ben: 1, liqibang: 0,
@@ -23,6 +24,16 @@ test('三麻: 抜きドラ、赤牌、空席、ツモの実際の支払い', () 
   assert.equal((round[4] as number[])[4], 52);
   assert.deepEqual(round.slice(5, 7), [[44, 44], ['f44']]);
   assert.deepEqual(round.slice(13), [[], [], [], ['和了', [6200, -3100, -3100, 0], [0, 0, 0, '30符3飜3000点∀', '門前清自摸和(1飜)']]]);
+});
+
+test('三麻: 東西間のポン・大明槓は空席を飛ばさず対面として記録', () => {
+  for (const feeder of [0, 2] as const) {
+    const caller = feeder === 0 ? 2 : 0;
+    const pon = convertReplay(...sanmaCall(feeder, 1)).log[0];
+    const kan = convertReplay(...sanmaCall(feeder, 2)).log[0];
+    assert.deepEqual(pon[5 + caller * 3], ['45p4545'], `ポン: seat ${feeder} → ${caller}`);
+    assert.deepEqual(kan[5 + caller * 3], ['45m454545', 32], `大明槓: seat ${feeder} → ${caller}`);
+  }
 });
 
 test('四麻: リーチ宣言直後のダブロンを勝者別に記録', () => {

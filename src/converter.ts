@@ -180,8 +180,9 @@ function convertRounds(events: Iterable<ReplayEvent>, labels: Labels) {
         const calledIndex = event.froms?.findIndex(from => from !== seat) ?? -1;
         const feeder = calledIndex < 0 ? round.source : event.froms![calledIndex];
         const [called] = tiles.splice(calledIndex, 1);
-        const relative = (seat - feeder + round.players) % round.players;
-        const index = type === 0 || relative === 1 ? 0 : relative === round.players - 1 ? tiles.length : 1;
+        // Tenhou encodes call direction in four seat slots, even with North vacant in sanma.
+        const relative = (seat - feeder + 4) % 4;
+        const index = type === 0 || relative === 1 ? 0 : relative === 3 ? tiles.length : 1;
         const marker = ['c', 'p', 'm'][type];
         if (!marker) throw new Error(`不明な副露: ${type}`);
         tiles.splice(index, 0, marker + called);
