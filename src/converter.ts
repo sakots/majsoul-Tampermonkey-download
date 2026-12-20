@@ -246,7 +246,7 @@ const isEastOnly = (mode: number) => mode % 10 === 1;
 
 export function replayFilename(endTime: number, players: number, mode: number): string {
   const jst = new Date(endTime * 1000 + 9 * 60 * 60 * 1000).toISOString();
-  return `${jst.slice(0, 19).replace(/[T:]/g, '-')}-${players}-${isEastOnly(mode) ? 'E' : 'S'}.json`;
+  return `${jst.slice(0, 19).replace(/[T:]/g, '-')}-${players}players-${isEastOnly(mode) ? 'East' : 'South'}.json`;
 }
 
 export function convertReplay(head: ReplayHead, events: Iterable<ReplayEvent>, labels: Labels = {}) {
