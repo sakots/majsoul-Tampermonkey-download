@@ -245,7 +245,7 @@ export function convertReplay(head: ReplayHead, events: Iterable<ReplayEvent>, l
   const players = head.result.players.length;
   if (players !== 3 && players !== 4) throw new Error(`未対応の人数: ${players}`);
   const { meta, mode } = head.config;
-  const red = mode.detail_rule?.dora_count ?? players - 1;
+  const red = meta?.mode_id ? players - 1 : mode.detail_rule?.dora_count ?? players - 1;
   const roomId = meta?.room_id || meta?.contest_uid;
   const room = meta?.mode_id ? labels.room?.(meta.mode_id) ?? '段位戦'
     : meta?.room_id ? '友人戦' : meta?.contest_uid ? '大会戦' : '';

@@ -1,42 +1,30 @@
-import { convertReplay, type ReplayEvent, type ReplayHead } from './converter.ts';
+import { convertReplay } from './converter.ts';
+import { replayEvents, type ReplayResponse } from './liqi-replay.ts';
+import { isMajsoulHost, watchReplay } from './replay-capture.ts';
 
 const DOWNLOAD_KEY = 's';
 
-type Bytes = Uint8Array;
-interface ReplayResponse { error?: { code: number }; head: ReplayHead; data?: Bytes; data_url?: string }
-interface ReplayBody { records?: Bytes[]; actions?: { result?: Bytes }[] }
-interface ReplayScene { Inst?: { _enable?: boolean }; _Inst?: { _enable?: boolean } }
 type ConfigTable<T> = { map_: Record<number, T | undefined> };
-interface GamePage {
-  GameMgr?: { Inst?: { record_uuid?: string; getClientVersion(): string } };
-  uiscript?: { UI_Replay?: ReplayScene };
-  app: { NetAgent: { sendReq2Lobby(service: string, method: string,
-    input: { game_uuid: string; client_version_string: string }, callback: (error: unknown, response: ReplayResponse) => void): void } };
-  net: { MessageWrapper: { decodeMessage(bytes: Bytes): object } };
+declare const unsafeWindow: Pick<typeof globalThis, 'WebSocket' | 'ArrayBuffer' | 'Blob'> & {
   cfg?: {
     fan?: { fan: ConfigTable<{ name_jp: string }> };
     level_definition?: { level_definition: ConfigTable<{ full_name_jp: string }> };
     desktop?: { matchmode: ConfigTable<{ room_name_jp: string }> };
   };
-}
-declare const unsafeWindow: GamePage;
+};
 declare function GM_xmlhttpRequest(options: {
-  method: 'GET'; url: string; responseType: 'arraybuffer'; timeout: number;
+  method: 'GET'; url: string; responseType: 'arraybuffer'; timeout: number; anonymous: true;
   onload(response: { status: number; response: ArrayBuffer }): void;
   onerror(): void; ontimeout(): void;
 }): void;
 
-async function replayBytes(response: ReplayResponse): Promise<Bytes> {
+async function replayBytes(response: ReplayResponse): Promise<Uint8Array<ArrayBufferLike>> {
   if (response.data?.length) return response.data;
-  if (!response.data_url) throw new Error('牌譜データがありません');
   const url = new URL(response.data_url, location.href);
-  const trusted = ['mahjongsoul.com', 'yo-star.com', 'maj-soul.com', 'majsoul.com', 'union-game.com'];
-  if (url.protocol !== 'https:' || !trusted.some(domain => url.hostname === domain || url.hostname.endsWith(`.${domain}`))) {
-    throw new Error(`未対応の牌譜配信先: ${url.hostname}`);
-  }
+  if (url.protocol !== 'https:' || !isMajsoulHost(url.hostname)) throw new Error(`未対応の牌譜配信先: ${url.hostname}`);
   return new Promise((resolve, reject) => {
     const fail = () => reject(new Error('配信先から牌譜データを取得できませんでした'));
-    GM_xmlhttpRequest({ method: 'GET', url: url.href, responseType: 'arraybuffer', timeout: 30_000,
+    GM_xmlhttpRequest({ method: 'GET', url: url.href, responseType: 'arraybuffer', timeout: 30_000, anonymous: true,
       onload: reply => {
         if (reply.status >= 200 && reply.status < 300) resolve(new Uint8Array(reply.response));
         else fail();
@@ -44,29 +32,9 @@ async function replayBytes(response: ReplayResponse): Promise<Bytes> {
   });
 }
 
-function* replayEvents(wrapper: GamePage['net']['MessageWrapper'], body: ReplayBody): Iterable<ReplayEvent> {
-  const payloads = body.actions?.length ? body.actions.map(action => action.result) : body.records ?? [];
-  for (const bytes of payloads) {
-    if (!bytes?.length) continue;
-    const event = wrapper.decodeMessage(bytes) as { $type?: { name?: string } } & Omit<ReplayEvent, 'kind'>;
-    yield Object.assign(event, { kind: event.$type?.name ?? event.constructor.name }) as ReplayEvent;
-  }
-}
-
-async function download(uuid: string, version: string) {
-  const { app, net, cfg } = unsafeWindow;
-  const replay = await new Promise<ReplayResponse>((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error('牌譜取得がタイムアウトしました')), 30_000);
-    app.NetAgent.sendReq2Lobby('Lobby', 'fetchGameRecord', { game_uuid: uuid, client_version_string: version }, (error, response) => {
-      clearTimeout(timeout);
-      if (error || !response?.head || response.error?.code) {
-        reject(new Error(`牌譜を取得できませんでした${response?.error?.code ? ` (${response.error.code})` : ''}`));
-      } else resolve(response);
-    });
-  });
-  const wrapper = net.MessageWrapper;
-  const body = wrapper.decodeMessage(await replayBytes(replay)) as ReplayBody;
-  const converted = convertReplay(replay.head, replayEvents(wrapper, body), {
+async function download(replay: ReplayResponse) {
+  const { cfg } = unsafeWindow;
+  const converted = convertReplay(replay.head, replayEvents(await replayBytes(replay)), {
     fan: id => cfg?.fan?.fan.map_[id]?.name_jp,
     rank: id => cfg?.level_definition?.level_definition.map_[id]?.full_name_jp,
     room: id => cfg?.desktop?.matchmode.map_[id]?.room_name_jp,
@@ -81,18 +49,25 @@ async function download(uuid: string, version: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+const latestReplay = watchReplay(unsafeWindow.WebSocket.prototype, unsafeWindow.ArrayBuffer, unsafeWindow.Blob);
 let busy = false;
-document.addEventListener('keydown', event => {
+window.addEventListener('keydown', event => {
   if (busy || event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey
       || event.shiftKey || event.key.toLowerCase() !== DOWNLOAD_KEY.toLowerCase()) return;
   const target = event.composedPath()[0];
   if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select'))) return;
-  const manager = unsafeWindow.GameMgr?.Inst;
-  const replay = unsafeWindow.uiscript?.UI_Replay;
-  if (!manager?.record_uuid || !(replay?.Inst?._enable || replay?._Inst?._enable)) return;
+  const replay = latestReplay();
+  if (!replay) {
+    if (document.getElementById('unity-canvas')) alert('雀魂牌譜ダウンロード: 牌譜を受信していません。ページを再読み込みして牌譜を開いてください');
+    return;
+  }
   event.preventDefault();
+  if (replay.state !== 'ready') {
+    alert(`雀魂牌譜ダウンロード: ${replay.state === 'pending' ? '牌譜を受信中です。再生が始まってから押してください' : replay.message}`);
+    return;
+  }
   busy = true;
-  void download(manager.record_uuid, manager.getClientVersion())
+  void download(replay.response)
     .catch((error: unknown) => alert(`雀魂牌譜ダウンロード: ${error instanceof Error ? error.message : String(error)}`))
     .finally(() => { busy = false; });
-});
+}, true);
