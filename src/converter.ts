@@ -242,6 +242,13 @@ function convertRounds(events: Iterable<ReplayEvent>, labels: Labels) {
   return log;
 }
 
+const isEastOnly = (mode: number) => mode % 10 === 1;
+
+export function replayFilename(endTime: number, players: number, mode: number): string {
+  const jst = new Date(endTime * 1000 + 9 * 60 * 60 * 1000).toISOString();
+  return `${jst.slice(0, 19).replace(/[T:]/g, '-')}-${players}-${isEastOnly(mode) ? 'E' : 'S'}.json`;
+}
+
 export function convertReplay(head: ReplayHead, events: Iterable<ReplayEvent>, labels: Labels = {}) {
   const players = head.result.players.length;
   if (players !== 3 && players !== 4) throw new Error(`未対応の人数: ${players}`);
@@ -250,8 +257,7 @@ export function convertReplay(head: ReplayHead, events: Iterable<ReplayEvent>, l
   const roomId = meta?.room_id || meta?.contest_uid;
   const room = meta?.mode_id ? labels.room?.(meta.mode_id) ?? '段位戦'
     : meta?.room_id ? '友人戦' : meta?.contest_uid ? '大会戦' : '';
-  const length = mode.mode % 10;
-  const disp = `${players === 3 ? '三' : ''}${room}${length === 1 ? '東喰' : '南喰'}${red ? '赤' : ''}`;
+  const disp = `${players === 3 ? '三' : ''}${room}${isEastOnly(mode.mode) ? '東喰' : '南喰'}${red ? '赤' : ''}`;
   const name = seats<string>(seat => seat < players ? 'AI' : '');
   const dan = seats(() => '');
   const rate = seats<number | string>(() => '');

@@ -7,13 +7,19 @@ Tampermonkeyで雀魂（じゃんたま）の牌譜を天鳳json形式でダウ�
 
 1. Node.js 22.18 以降と pnpm がある環境で `pnpm install`、`pnpm build` の順に実行します。
 2. 生成された `dist/majsoul-download.user.js` を Tampermonkey にインストールします。
-3. [雀魂のWeb版](https://game.mahjongsoul.com/index.html)を再読み込みしてから牌譜を開き、再生画面で `S` キーを押します。このタブで最後に開いた牌譜が、天鳳形式（Tenhou 6 JSON）の `<牌譜ID>.json` として保存されます。
+3. [雀魂のWeb版](https://game.mahjongsoul.com/index.html)を再読み込みしてから牌譜を開き、再生画面で `S` キーを押します。このタブで最後に開いた牌譜が天鳳形式（Tenhou 6 JSON）で保存されます。
+
+ファイル名は `YYYY-MM-DD-HH-mm-ss-(4|3)-(E|S).json` です。日時は対局終了時の日本時間、`4` は四麻、`3` は三麻、`E` は東風戦、`S` は半荘戦を表します。
 
 キーを変更するには、Tampermonkey のエディターで `DOWNLOAD_KEY` を変更します。入力欄にフォーカスがあるときや修飾キーを押しているときはダウンロードしません。
 
 変換テストは `pnpm test` で実行できます。
 
 ## 更新履歴
+
+### [2026/12/20] v0.1.3
+
+- 牌譜のファイル名に対局終了日時・人数・東風戦または半荘戦の区分を含めるように変更。
 
 ### [2026/12/20] v0.1.2
 

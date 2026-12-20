@@ -1,4 +1,4 @@
-import { convertReplay } from './converter.ts';
+import { convertReplay, replayFilename } from './converter.ts';
 import { replayEvents, type ReplayResponse } from './liqi-replay.ts';
 import { isMajsoulHost, watchReplay } from './replay-capture.ts';
 
@@ -42,7 +42,7 @@ async function download(replay: ReplayResponse) {
   const anchor = document.createElement('a');
   const url = URL.createObjectURL(new Blob([JSON.stringify(converted)], { type: 'application/json' }));
   anchor.href = url;
-  anchor.download = `${converted.ref}.json`;
+  anchor.download = replayFilename(replay.head.end_time, replay.head.result.players.length, replay.head.config.mode.mode);
   document.body.append(anchor);
   anchor.click();
   anchor.remove();
