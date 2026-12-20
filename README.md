@@ -1,5 +1,10 @@
 # majsoul-Tampermonkey-download
 
+![Last commit](https://img.shields.io/github/last-commit/sakots/majsoul-Tampermonkey-download)
+![version](https://img.shields.io/github/v/release/sakots/majsoul-Tampermonkey-download)
+![Downloads](https://img.shields.io/github/downloads/sakots/majsoul-Tampermonkey-download/total)
+![License](https://img.shields.io/github/license/sakots/majsoul-Tampermonkey-download)
+
 Tampermonkeyで雀魂（じゃんたま）の牌譜を天鳳json形式でダウンロードするスクリプトです。
 四麻、三麻対応。
 
